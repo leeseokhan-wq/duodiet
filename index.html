@@ -11,6 +11,13 @@
 .meal-group{border:1px solid var(--line);border-radius:14px;padding:0 13px;margin:9px 0;background:#fff}.meal-group-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 2px;border-bottom:1px solid var(--line)}.meal-group-head b{font-size:14px}.meal-group-head span{font-size:11px;color:var(--muted);white-space:nowrap}.meal-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 2px;border-bottom:1px solid #f0f2ee;min-width:0}.meal-item:last-child{border-bottom:0}.meal-item-main{flex:1;min-width:0}.meal-item-main b{display:block;font-size:13px;overflow-wrap:anywhere}.meal-item-main small{display:block;color:var(--muted);font-size:10px;line-height:1.5;margin-top:4px}.meal-item-side{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex-shrink:0}.meal-item-side b{font-size:13px;white-space:nowrap}.meal-delete{padding:5px 9px;font-size:10px;min-width:48px}
 .macro-progress{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}.macro-progress-item{background:#fff;border-radius:12px;padding:11px;min-width:0}.macro-progress-head{display:flex;justify-content:space-between;gap:4px;align-items:center;font-size:11px}.macro-progress-head span{font-weight:800;white-space:nowrap}.macro-progress-head .over{color:#d65b50}.macro-track{height:7px;background:#e8eee6;border-radius:8px;overflow:hidden;margin:9px 0 6px}.macro-track i{display:block;height:100%;background:var(--green);border-radius:8px}.macro-progress-item small{font-size:10px;color:var(--muted)}.macro-private{grid-column:1/-1;padding:12px;background:#fff;border-radius:10px;color:var(--muted);font-size:11px;line-height:1.6}
 @media(max-width:420px){.macro-progress{gap:6px}.macro-progress-item{padding:9px 7px}.macro-progress-head{font-size:10px}.macro-progress-head span{font-size:10px}}
+/* Tighten macro card vertical spacing */
+.macro-progress-item{min-height:0;display:block}
+.macro-progress-item small{margin-top:4px;padding-top:0}
+@media(max-width:700px){
+ .macro-progress-item{min-height:0}
+ .macro-progress-item small{margin-top:4px;padding-top:0}
+}
 @media(max-width:700px){.grid{grid-template-columns:1fr}.wrap{padding:16px 12px 75px}.hero h1{font-size:23px}.card{padding:15px}.row{gap:7px}.tabs{margin:14px 0}.tab{padding:10px 11px}}
 
 /* Visual refresh — presentation only */
