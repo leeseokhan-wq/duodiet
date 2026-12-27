@@ -4,6 +4,8 @@ const $=id=>document.getElementById(id);
 const names={me:'석한',partner:'서현'};
 let sb=null,user=null,couple=null,profile=null,foods=[],meals=[],bodyRows=[],sharedBodyRows=[],sharedBodyOwners={},goal=null,goalsByPerson={},activePerson='me',mealPhotoUrl=null,selectedFoodBase=null,editingFoodId=null,editingBodyId=null;
 const today=()=>new Date().toLocaleDateString('sv-SE');
+let observedDate=today();
+function syncAppDate(){const current=today();if(current===observedDate)return;const date=$('date'),bodyDate=$('bodyDate');if(date&&date.value===observedDate){date.value=current;renderToday();}if(bodyDate&&bodyDate.value===observedDate)bodyDate.value=current;observedDate=current;}
 const val=id=>$(id).value.trim();
 const n=id=>Number($(id).value)||0;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -15,6 +17,9 @@ $('signIn').onclick=()=>auth('signin');$('signUp').onclick=()=>auth('signup');$(
 sb.auth.onAuthStateChange((_e,s)=>{if(s?.user){user=s.user;boot()}else{show('authView');hide('pairView');hide('appView');hide('logoutBtn')}});
 sb.auth.getSession().then(({data})=>{if(data.session){user=data.session.user;boot()}else show('authView')});
 bind();
+setInterval(syncAppDate,30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncAppDate();});
+window.addEventListener('focus',syncAppDate);
 }
 async function auth(mode){const email=val('email'),password=val('password');if(!email||password.length<6)return toast('이메일과 6자 이상 비밀번호를 입력하세요.');let r=mode==='signin'?await sb.auth.signInWithPassword({email,password}):await sb.auth.signUp({email,password});if(r.error)return toast(r.error.message);if(mode==='signup'&&!r.data.session)toast('가입 확인 메일을 확인한 뒤 로그인하세요.');else toast('로그인되었습니다.')}
 async function boot(){hide('authView');show('logoutBtn');let {data:p,error}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();if(error)return toast(error.message);if(!p){const preferred=user.email?.toLowerCase().includes('')?'':' ';let display=prompt('표시 이름을 입력하세요. 석한 또는 서현','석한');while(!['석한','서현'].includes(display)){display=prompt('이름은 석한 또는 서현 중 하나로 입력해 주세요.','석한');if(display===null)display='석한';}let ins=await sb.from('profiles').insert({id:user.id,display_name:display}).select().single();if(ins.error)return toast(ins.error.message);p=ins.data;}profile=p;
@@ -29,7 +34,7 @@ async function loadGoal(){const members=await sb.from('couple_members').select('
 const draftKey=()=>user?'duodiet_meal_draft_'+user.id:null;
 const activeTabKey=()=>user?'duodiet_active_tab_'+user.id:null;
 function saveMealDraft(){if(!user)return;const ids=['mealPerson','mealType','foodPicker','foodName','portionAmount','portionUnit','kcal','carbs','protein','fat','memo'];const values={};ids.forEach(id=>{if($(id))values[id]=$(id).value;});localStorage.setItem(draftKey(),JSON.stringify({values,selectedFoodId:selectedFoodBase?.id||null,tab:'add',date:$('date')?.value||today()}));}
-function restoreMealDraft(){if(!user)return;let saved;try{saved=JSON.parse(localStorage.getItem(draftKey())||'null')}catch(e){saved=null}if(!saved)return;if(saved.values)Object.entries(saved.values).forEach(([id,value])=>{if($(id)&&value!==undefined)$(id).value=value;});if(saved.selectedFoodId){const f=foods.find(x=>x.id===saved.selectedFoodId);if(f)selectedFoodBase={id:f.id,portion:f.portion||'1회',kcal:f.kcal,carbs_g:f.carbs_g,protein_g:f.protein_g,fat_g:f.fat_g};}if(saved.date)$('date').value=saved.date;return;}
+function restoreMealDraft(){if(!user)return;let saved;try{saved=JSON.parse(localStorage.getItem(draftKey())||'null')}catch(e){saved=null}if(!saved)return;if(saved.values)Object.entries(saved.values).forEach(([id,value])=>{if($(id)&&value!==undefined)$(id).value=value;});if(saved.selectedFoodId){const f=foods.find(x=>x.id===saved.selectedFoodId);if(f)selectedFoodBase={id:f.id,portion:f.portion||'1회',kcal:f.kcal,carbs_g:f.carbs_g,protein_g:f.protein_g,fat_g:f.fat_g};}if(saved.date&&saved.date===today())$('date').value=saved.date;else $('date').value=today();return;}
 function clearMealDraft(){if(user)localStorage.removeItem(draftKey());selectedFoodBase=null;}
 function resetMealEntryFields(){selectedFoodBase=null;['foodPicker','foodName','kcal','carbs','protein','fat','memo'].forEach(id=>$(id).value='');$('portionAmount').value='1';$('portionUnit').value='회';$('mealPhoto').value='';$('mealPreview').removeAttribute('src');hide('mealPreview');mealPhotoUrl=null;saveMealDraft();toast('기록 대상 또는 식사 구분이 바뀌어 입력 내용을 초기화했어요.');}
 function tab(t){if(user){try{localStorage.setItem(activeTabKey(),t);}catch(e){}}if(t==='add')saveMealDraft();['today','add','foods','body','goals'].forEach(x=>{($(x+'Pane')).classList.toggle('hidden',x!==t);document.querySelector(`[data-tab="${x}"]`).classList.toggle('active',x===t)});if(t==='today')renderToday();if(t==='foods')renderFoods();if(t==='add')renderPicker();if(t==='body')renderBody();}
