@@ -39,7 +39,7 @@ function resetMealForm(){if(!confirm('현재 입력 중인 식단 내용을 모�
 function clearMealDraft(){if(user)localStorage.removeItem(draftKey());selectedFoodBase=null;}
 function ownMealPerson(){return profile?.display_name==='석한'?'me':profile?.display_name==='서현'?'partner':null;}
 function updateMealSavePermission(){const allowed=val('mealPerson')===ownMealPerson();$('saveMeal').disabled=!allowed;$('saveMeal').classList.toggle('disabled',!allowed);$('saveMeal').setAttribute('aria-disabled',String(!allowed));}
-function handleMealPersonChange(){const own=ownMealPerson();if(val('mealPerson')!==own){alert('기록할 사람을 확인해 주세요. 본인 이름으로만 식단을 기록할 수 있어요.');$('mealPerson').value=own||'me';}resetMealEntryFields();updateMealSavePermission();}
+function handleMealPersonChange(){if(val('mealPerson')!==ownMealPerson())alert('기록할 사람을 확인해 주세요. 본인 이름으로만 식단을 기록할 수 있어요.');resetMealEntryFields();updateMealSavePermission();}
 function resetMealEntryFields(){selectedFoodBase=null;['foodPicker','foodName','kcal','carbs','protein','fat','memo'].forEach(id=>$(id).value='');$('portionAmount').value='1';$('portionUnit').value='회';$('mealPhoto').value='';$('mealPreview').removeAttribute('src');hide('mealPreview');mealPhotoUrl=null;saveMealDraft();toast('기록할 사람이 바뀌어 입력 내용을 초기화했어요.');}
 function tab(t){if(user){try{localStorage.setItem(activeTabKey(),t);}catch(e){}}if(t==='add')saveMealDraft();['today','add','foods','body','goals'].forEach(x=>{($(x+'Pane')).classList.toggle('hidden',x!==t);document.querySelector(`[data-tab="${x}"]`).classList.toggle('active',x===t)});if(t==='today')renderToday();if(t==='foods')renderFoods();if(t==='add')renderPicker();if(t==='body')renderBody();}
 window.tab=tab;
