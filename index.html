@@ -44,8 +44,12 @@ body{font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
 .bar{height:9px;margin:13px 0 10px}
 .macro-progress{gap:9px;margin-top:16px}
 .macro-progress-item{padding:12px;border:1px solid #edf0eb;border-radius:13px}
-.macro-progress-head{font-size:11px}
-.macro-progress-item small{display:block;line-height:1.45;margin-top:2px}
+.macro-progress-head{display:flex;flex-direction:column;align-items:flex-start;gap:3px;font-size:12px;line-height:1.35;min-height:42px}
+.macro-progress-head b{display:block;white-space:nowrap}
+.macro-progress-head span{display:block;white-space:normal;overflow-wrap:anywhere;font-size:13px;line-height:1.35}
+.macro-track{height:8px;margin:9px 0 7px}
+.macro-progress-item{display:flex;flex-direction:column;min-height:142px}
+.macro-progress-item small{display:block;line-height:1.45;margin-top:auto;padding-top:7px}
 .field{gap:7px;margin-bottom:14px}
 .field label{font-size:12px;letter-spacing:-.01em}
 .field input,.field select,.field textarea{border:1px solid #e2e8e0;border-radius:12px;padding:12px 13px;min-height:45px;background:#fff;transition:border-color .15s,box-shadow .15s}
@@ -97,7 +101,10 @@ button:focus-visible{outline:3px solid rgba(65,107,80,.25);outline-offset:2px}
  .food{padding:12px;gap:9px}
  .food-actions{flex-basis:112px}
  .macro-progress{gap:7px}
- .macro-progress-item{padding:10px 8px}
+ .macro-progress-item{padding:11px 9px;min-height:148px}
+ .macro-progress-head{min-height:44px}
+ .macro-progress-head span{font-size:13px}
+ .macro-track{height:8px}
 }
 @media(max-width:380px){
  .wrap{padding-left:10px;padding-right:10px}
@@ -105,7 +112,8 @@ button:focus-visible{outline:3px solid rgba(65,107,80,.25);outline-offset:2px}
  .tab{padding:9px 10px}
  .food-actions{flex-basis:104px}
  .food{gap:7px}
- .macro-progress-head{flex-wrap:wrap}
+ .macro-progress-head{flex-direction:column;align-items:flex-start;flex-wrap:nowrap;min-height:46px}
+ .macro-progress-head span{white-space:normal}
 }
 </style>
 </head>
