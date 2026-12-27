@@ -122,6 +122,11 @@ button:focus-visible{outline:3px solid rgba(65,107,80,.25);outline-offset:2px}
  .macro-progress-head{flex-direction:column;align-items:flex-start;flex-wrap:nowrap;min-height:46px}
  .macro-progress-head span{white-space:normal}
 }
+
+/* Final override: keep remaining macro amount directly under the bar */
+.macro-progress-item{display:block!important;min-height:0!important;height:auto!important}
+.macro-progress-head{min-height:0!important}
+.macro-progress-item small{display:block!important;margin:5px 0 0!important;padding:0!important}
 </style>
 </head>
 <body>
