@@ -134,6 +134,20 @@ create policy "owner delete meals" on public.meals for delete using(user_id=auth
 create policy "own body records" on public.body_records for all using(user_id=auth.uid()) with check(user_id=auth.uid());
 create policy "own goals" on public.goals for all using(user_id=auth.uid()) with check(user_id=auth.uid());
 
+-- Couple members can read each other's personal nutrition goals.
+create policy "couple members can view goals" on public.goals
+for select to authenticated
+using (
+  exists (
+    select 1
+    from public.couple_members viewer
+    join public.couple_members owner
+      on owner.couple_id = viewer.couple_id
+    where viewer.user_id = auth.uid()
+      and owner.user_id = goals.user_id
+  )
+);
+
 -- Photo bucket. Public URLs are used in this first version; use private bucket + signed URLs for stricter privacy.
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 values('meal-photos','meal-photos',true,5242880,array['image/jpeg','image/png','image/webp'])
