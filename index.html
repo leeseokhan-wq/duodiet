@@ -208,10 +208,15 @@ button:focus-visible{outline:3px solid rgba(65,107,80,.25);outline-offset:2px}
 
 <script>
 (function(){
+  var prompt = '식단 기록을 위한 음식 영양성분을 찾아줘. 내가 음식명과 섭취량을 입력하면, 해당 섭취량 기준으로 열량(kcal), 탄수화물(g), 단백질(g), 지방(g)을 표로 정리해줘. 가능하면 식품 제조사나 공공기관 등 신뢰할 수 있는 자료를 우선하고, 조리 상태나 제품에 따라 값이 달라지면 대표값과 근거를 설명해줘. 정확한 자료가 없으면 추정치라고 명확히 표시해줘. 마지막에는 DuoDiet에 옮겨 적기 쉽게 음식명, 섭취량, kcal, 탄수화물, 단백질, 지방 순서로 한 줄 요약도 제공해줘. 먼저 음식명과 섭취량을 물어봐줘.';
+  var target = 'https://chatgpt.com/?q=' + encodeURIComponent(prompt);
   var isAndroid = /Android/i.test(navigator.userAgent || '');
-  if (!isAndroid) return;
   document.querySelectorAll('a[data-chatgpt-link]').forEach(function(link){
-    link.href = 'intent://chatgpt.com/#Intent;scheme=https;package=com.openai.chatgpt;S.browser_fallback_url=https%3A%2F%2Fchatgpt.com%2F;end';
+    if (isAndroid) {
+      link.href = 'intent://' + target.replace(/^https:\/\//, '') + '#Intent;scheme=https;package=com.openai.chatgpt;S.browser_fallback_url=' + encodeURIComponent(target) + ';end';
+    } else {
+      link.href = target;
+    }
   });
 })();
 </script>
