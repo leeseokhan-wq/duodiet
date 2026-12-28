@@ -52,7 +52,51 @@ function personKey(){return profile?.display_name==='서현'?'partner':'me';}
 function todayPeopleOrder(){const own=personKey();return [own,own==='me'?'partner':'me'];}
 function selectTodayPerson(person){activePerson=person;document.querySelectorAll('#todayPane [data-person]').forEach(b=>{const selected=b.dataset.person===activePerson;b.classList.toggle('active',selected);b.setAttribute('aria-pressed',String(selected));});}
 function initializeTodayPeople(){const container=document.querySelector('#todayPane .people');if(container){todayPeopleOrder().forEach(key=>{const button=container.querySelector(`[data-person="${key}"]`);if(button)container.append(button);});}selectTodayPerson(personKey());}
-function renderSharedBody(){const people=todayPeopleOrder();$('sharedBodyList').innerHTML=people.map(key=>{const owner=sharedBodyOwners[names[key]];const rows=sharedBodyRows.filter(x=>x.user_id===owner);const recent=rows.slice(0,10);return `<section style="margin:12px 0"><h4 style="margin:0 0 8px">${names[key]} · 최근 기록</h4>${recent.length?recent.map(x=>`<div class="meal"><div><b>${esc(x.measured_on)} · ${x.weight_kg}kg</b><small>체지방률 ${x.body_fat_pct??'-'}% · 골격근량 ${x.skeletal_muscle_kg??'-'}kg</small><small>체지방량 ${x.body_fat_mass_kg??'-'}kg · BMI ${x.bmi??'-'} · 내장지방 ${x.visceral_fat_level??'-'}</small></div></div>`).join(''):'<div class="empty">아직 기록이 없어요.</div>'}</section>`}).join('');}
+const bodyTrendMetrics={weight_kg:{label:'체중',unit:'kg'},body_fat_pct:{label:'체지방률',unit:'%'},skeletal_muscle_kg:{label:'골격근량',unit:'kg'},body_fat_mass_kg:{label:'체지방량',unit:'kg'},bmi:{label:'BMI',unit:''},visceral_fat_level:{label:'내장지방 레벨',unit:''}};
+function bodyTrendRecords(person,metric){
+ const owner=person===personKey()?user?.id:sharedBodyOwners[names[person]];
+ if(!owner)return [];
+ const all=person===personKey()?[...bodyRows,...sharedBodyRows]:sharedBodyRows,unique=new Map();
+ all.filter(row=>row.user_id===owner).forEach(row=>unique.set(row.id||[row.measured_on,row.created_at,row[metric]].join('|'),row));
+ return [...unique.values()].filter(row=>row[metric]!==null&&row[metric]!==undefined&&row[metric]!==''&&Number.isFinite(Number(row[metric]))&&Number(row[metric])>=0&&Number.isFinite(Date.parse(row.measured_on+'T00:00:00Z'))).sort((a,b)=>String(b.measured_on).localeCompare(String(a.measured_on))||String(b.created_at||'').localeCompare(String(a.created_at||''))).slice(0,10).reverse().map(row=>({date:row.measured_on,time:Date.parse(row.measured_on+'T00:00:00Z'),value:Number(row[metric])}));
+}
+function bodyTrendBounds(points){
+ const min=Math.min(...points.map(p=>p.value)),max=Math.max(...points.map(p=>p.value));
+ const padding=Math.max((max-min)*.15,Math.abs(max)*.008,.2);
+ const lower=Math.max(0,min-padding),upper=max+padding;
+ const rough=Math.max((upper-lower)/3,.1),power=10**Math.floor(Math.log10(rough));
+ const step=([1,2,2.5,5,10].find(n=>n*power>=rough)||10)*power;
+ const low=Math.max(0,Math.floor(lower/step)*step),high=Math.max(low+step,Math.ceil(upper/step)*step);
+ return {low,high,step};
+}
+function bodyTrendChart(points,metric,person){
+ const unit=bodyTrendMetrics[metric].unit,color=person==='me'?'#b96589':'#438e83';
+ const fmt=n=>Number(n.toFixed(2)).toLocaleString('ko-KR',{maximumFractionDigits:2});
+ const dateLabel=d=>d.slice(5).replace('-','/');
+ const W=320,H=174,left=45,right=304,top=12,bottom=142;
+ const first=points[0].time,last=points.at(-1).time,{low,high,step}=bodyTrendBounds(points);
+ const x=(time)=>last===first?(left+right)/2:left+(time-first)/(last-first)*(right-left);
+ const y=(value)=>bottom-(value-low)/(high-low)*(bottom-top);
+ const tickCount=Math.round((high-low)/step);
+ const grid=Array.from({length:tickCount+1},(_,i)=>{const v=low+i*step,py=y(v);return '<line x1="'+left+'" y1="'+py+'" x2="'+right+'" y2="'+py+'" stroke="#eee6e9" stroke-dasharray="3 3"/><text x="'+(left-7)+'" y="'+(py+4)+'" text-anchor="end" class="body-chart-tick">'+fmt(v)+'</text>';}).join('');
+ const path=points.length>1?'<polyline points="'+points.map(p=>x(p.time).toFixed(2)+','+y(p.value).toFixed(2)).join(' ')+'" fill="none" stroke="'+color+'" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>':'';
+ const dots=points.map(p=>'<circle cx="'+x(p.time)+'" cy="'+y(p.value)+'" r="4" fill="'+color+'" stroke="#fff" stroke-width="1.5"><title>'+esc(p.date+' · '+fmt(p.value)+unit)+'</title></circle>').join('');
+ const labelPoints=last===first?[points[0]]:[points[0],...points.length>=3?[points[Math.floor((points.length-1)/2)]]:[],points.at(-1)];
+ let lastLabel=-Infinity;
+ const labels=labelPoints.filter((p,i)=>{const px=x(p.time);if(i>0&&i<labelPoints.length-1&&(px-lastLabel<58||right-px<58))return false;if(px-lastLabel<25)return false;lastLabel=px;return true;}).map(p=>'<text x="'+x(p.time)+'" y="163" text-anchor="'+(p.time===first&&first!==last?'start':p.time===last&&first!==last?'end':'middle')+'" class="body-chart-tick">'+dateLabel(p.date)+'</text>').join('');
+ const description=points.map(p=>p.date+' '+fmt(p.value)+unit).join(', ');
+ return '<svg class="body-trend-svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(names[person]+' '+bodyTrendMetrics[metric].label+' 추이: '+description)+'" xmlns="http://www.w3.org/2000/svg">'+grid+path+dots+labels+'</svg>';
+}
+function renderSharedBody(){
+ const metric=$('bodyTrendMetric')?.value||'weight_kg',definition=bodyTrendMetrics[metric]||bodyTrendMetrics.weight_kg,key=bodyTrendMetrics[metric]?metric:'weight_kg';
+ $('sharedBodyList').innerHTML=todayPeopleOrder().map(person=>{
+  const points=bodyTrendRecords(person,key),latest=points.at(-1),color=person==='me'?'#b96589':'#438e83';
+  if(!latest)return '<section class="body-trend-person"><h4>'+names[person]+'</h4><div class="empty">아직 '+definition.label+' 기록이 없어요.</div></section>';
+  const value=latest.value.toLocaleString('ko-KR',{maximumFractionDigits:2});
+  return '<section class="body-trend-person"><div class="body-trend-header"><h4><i style="background:'+color+'"></i>'+names[person]+'</h4><div class="body-trend-latest"><b>'+value+' <small>'+definition.unit+'</small></b><span>'+esc(latest.date)+'</span></div></div>'+bodyTrendChart(points,key,person)+(points.length===1?'<p class="body-trend-note">측정값이 2개 이상이면 추세선이 표시돼요.</p>':'')+'</section>';
+ }).join('');
+}
+
 const skippedMealMemo='__duodiet_skipped_meal__';
 function isSkippedMeal(m){return m.memo===skippedMealMemo;}
 async function skipMeal(){if(val('mealPerson')!==ownMealPerson()){alert('기록할 사람을 확인해 주세요. 본인 이름으로만 식단을 기록할 수 있어요.');updateMealSavePermission();return;}const person=val('mealPerson'),type=val('mealType'),date=$('date').value||today();const existing=meals.filter(m=>m.eaten_on===date&&m.person_key===person&&m.meal_type===type);if(existing.some(m=>!isSkippedMeal(m)))return toast('이미 해당 끼니에 식단 기록이 있어요. 먼저 기록을 확인해 주세요.');if(existing.some(isSkippedMeal))return toast('이미 안 먹음으로 기록되어 있어요.');if(!confirm(names[person]+'님의 '+type+'을(를) 안 먹음으로 기록할까요?'))return;const r=await sb.from('meals').insert({couple_id:couple.id,user_id:user.id,person_key:person,eaten_on:date,meal_type:type,food_name:'식사하지 않음',portion:'-',kcal:0,carbs_g:0,protein_g:0,fat_g:0,memo:skippedMealMemo});if(r.error)return toast('기록 실패: '+r.error.message);await loadMeals();renderToday();toast(type+'을 안 먹음으로 기록했어요.');if(!hasMealDraftContent())clearMealDraft();tab('today');}
@@ -153,6 +197,6 @@ function updateGoalKcal(){
  $('goalKcal').value=Math.round((Number(c)||0)*4+(Number(p)||0)*4+(Number(f)||0)*9);
 }
 async function saveGoal(){let payload={user_id:user.id,sex:val('goalSex'),age:n('goalAge')||null,height_cm:n('goalHeight')||null,current_weight_kg:n('goalWeight')||null,target_weight_kg:n('goalTarget')||null,kcal:Math.round(n('goalC')*4+n('goalP')*4+n('goalF')*9),carbs_g:n('goalC'),protein_g:n('goalP'),fat_g:n('goalF')};let r=await sb.from('goals').upsert(payload,{onConflict:'user_id'});if(r.error)return toast(r.error.message);await loadGoal();renderToday();toast('개인 목표를 저장했어요.');}
-function bind(){['mealPerson','foodPicker','foodName','portionAmount','portionUnit','kcal','carbs','protein','fat','memo','saveToFoodDb'].forEach(id=>{const el=$(id);if(el){el.addEventListener('input',saveMealDraft);el.addEventListener('change',saveMealDraft);}});document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>tab(b.dataset.tab));document.querySelectorAll('#todayPane [data-person]').forEach(b=>b.onclick=()=>{selectTodayPerson(b.dataset.person);renderToday()});$('mealOverview').addEventListener('click',event=>{const button=event.target.closest('button[data-overview-person][data-overview-meal]');if(button)jumpToTodayMeal(button.dataset.overviewPerson,button.dataset.overviewMeal);});$('aiMealReview').onclick=openAiMealReview;$('date').onchange=renderToday;$('calendarPrev').onclick=()=>{calendarMonth=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()-1,1);renderCalendar()};$('calendarNext').onclick=()=>{calendarMonth=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()+1,1);renderCalendar()};$('exerciseKcal').addEventListener('change',e=>setExerciseKcal(e.target.value));$('portionAmount').addEventListener('input',updateSelectedFoodNutrition);$('portionUnit').addEventListener('change',updateSelectedFoodNutrition);$('mealPerson').addEventListener('change',handleMealPersonChange);updateMealSavePermission();$('mealType').addEventListener('change',()=>{mealTypeManual=true;saveMealDraft();});$('foodName').addEventListener('input',()=>{selectedFoodBase=null});$('saveMeal').onclick=saveMeal;$('resetMealForm').onclick=resetMealForm;$('cancelMealEdit').onclick=cancelMealEdit;$('skipMeal').onclick=skipMeal;$('saveFood').onclick=saveFood;$('cancelFoodEdit').onclick=cancelFoodEdit;$('saveBody').onclick=saveBody;$('cancelBodyEdit').onclick=window.cancelBodyEdit;$('saveGoal').onclick=saveGoal;['goalC','goalP','goalF'].forEach(id=>$(id).addEventListener('input',updateGoalKcal));}
+function bind(){$('bodyTrendMetric').addEventListener('change',renderSharedBody);['mealPerson','foodPicker','foodName','portionAmount','portionUnit','kcal','carbs','protein','fat','memo','saveToFoodDb'].forEach(id=>{const el=$(id);if(el){el.addEventListener('input',saveMealDraft);el.addEventListener('change',saveMealDraft);}});document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>tab(b.dataset.tab));document.querySelectorAll('#todayPane [data-person]').forEach(b=>b.onclick=()=>{selectTodayPerson(b.dataset.person);renderToday()});$('mealOverview').addEventListener('click',event=>{const button=event.target.closest('button[data-overview-person][data-overview-meal]');if(button)jumpToTodayMeal(button.dataset.overviewPerson,button.dataset.overviewMeal);});$('aiMealReview').onclick=openAiMealReview;$('date').onchange=renderToday;$('calendarPrev').onclick=()=>{calendarMonth=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()-1,1);renderCalendar()};$('calendarNext').onclick=()=>{calendarMonth=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()+1,1);renderCalendar()};$('exerciseKcal').addEventListener('change',e=>setExerciseKcal(e.target.value));$('portionAmount').addEventListener('input',updateSelectedFoodNutrition);$('portionUnit').addEventListener('change',updateSelectedFoodNutrition);$('mealPerson').addEventListener('change',handleMealPersonChange);updateMealSavePermission();$('mealType').addEventListener('change',()=>{mealTypeManual=true;saveMealDraft();});$('foodName').addEventListener('input',()=>{selectedFoodBase=null});$('saveMeal').onclick=saveMeal;$('resetMealForm').onclick=resetMealForm;$('cancelMealEdit').onclick=cancelMealEdit;$('skipMeal').onclick=skipMeal;$('saveFood').onclick=saveFood;$('cancelFoodEdit').onclick=cancelFoodEdit;$('saveBody').onclick=saveBody;$('cancelBodyEdit').onclick=window.cancelBodyEdit;$('saveGoal').onclick=saveGoal;['goalC','goalP','goalF'].forEach(id=>$(id).addEventListener('input',updateGoalKcal));}
 init();
 })();
