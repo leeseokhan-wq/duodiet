@@ -255,7 +255,7 @@ button.overview-cell:active{filter:brightness(.96)}
   <div class="field"><label>음식 DB에서 찾기</label><input id="foodPicker" placeholder="음식명 검색하면 저장된 음식이 나와요" oninput="renderPicker()" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false"><div id="pickerResults"></div></div>
   <div class="row"><div class="field"><label>음식명 *</label><input id="foodName" placeholder="예: 닭가슴살" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false"></div><div class="field"><label>섭취량</label><div class="portion-input"><input id="portionAmount" type="number" min="0" step="any" value="1" inputmode="decimal" aria-label="섭취량 숫자"><select id="portionUnit" aria-label="섭취량 단위"><option value="g">g</option><option value="ml">ml</option><option value="L">L</option><option value="개">개</option></select></div></div></div>
   <div class="row"><div class="field"><label>칼로리 (kcal) *</label><input id="kcal" type="number" min="0"></div><div class="field"><label>탄수화물 (g)</label><input id="carbs" type="number" min="0"></div><div class="field"><label>단백질 (g)</label><input id="protein" type="number" min="0"></div><div class="field"><label>지방 (g)</label><input id="fat" type="number" min="0"></div></div>
-  <div class="field"><label style="display:flex;align-items:center;gap:9px;font-weight:600"><input id="saveToFoodDb" type="checkbox" style="width:18px;height:18px;margin:0;accent-color:var(--green)"> 음식 DB에도 등록하기</label><small class="muted">체크하지 않으면 이번 식단에만 저장돼요.</small></div>
+  <div class="field"><label style="display:flex;align-items:center;gap:9px;font-weight:600"><input id="saveToFoodDb" type="checkbox" style="width:18px;height:18px;margin:0;accent-color:var(--green)"> 음식 DB에도 등록하기</label><small class="muted">체크하면 입력한 섭취량과 영양성분 그대로 음식 DB에 저장해요.</small></div>
   <div class="field"><label>메모</label><textarea id="memo" rows="2" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="선택 사항"></textarea></div>
   <button class="btn full" id="saveMeal">식단 저장</button>
  </div>
@@ -290,7 +290,7 @@ button.overview-cell:active{filter:brightness(.96)}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js"></script><script src="app.js?v=20261228-intake-label"></script>
+<script src="config.js"></script><script src="app.js?v=20261228-db-exact-portion"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
