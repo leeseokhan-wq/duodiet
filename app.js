@@ -21,9 +21,9 @@ $('signIn').onclick=()=>auth('signin');$('signUp').onclick=()=>auth('signup');$(
 sb.auth.onAuthStateChange((_e,s)=>{if(s?.user){user=s.user;boot()}else{show('authView');hide('pairView');hide('appView');hide('logoutBtn')}});
 sb.auth.getSession().then(({data})=>{if(data.session){user=data.session.user;boot()}else show('authView')});
 bind();
-setInterval(syncAppDate,30000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncAppDate();});
-window.addEventListener('focus',syncAppDate);
+setInterval(()=>{syncAppDate();void refreshBodyTab();},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncAppDate();void refreshBodyTab();}});
+window.addEventListener('focus',()=>{syncAppDate();void refreshBodyTab();});
 }
 async function auth(mode){const email=val('email'),password=val('password');if(!email||password.length<6)return toast('이메일과 6자 이상 비밀번호를 입력하세요.');let r=mode==='signin'?await sb.auth.signInWithPassword({email,password}):await sb.auth.signUp({email,password});if(r.error)return toast(r.error.message);if(mode==='signup'&&!r.data.session)toast('가입 확인 메일을 확인한 뒤 로그인하세요.');else toast('로그인되었습니다.')}
 async function boot(){hide('authView');show('logoutBtn');let {data:p,error}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();if(error)return toast(error.message);if(!p){const preferred=user.email?.toLowerCase().includes('')?'':' ';let display=prompt('표시 이름을 입력하세요. 석한 또는 서현','석한');while(!['석한','서현'].includes(display)){display=prompt('이름은 석한 또는 서현 중 하나로 입력해 주세요.','석한');if(display===null)display='석한';}let ins=await sb.from('profiles').insert({id:user.id,display_name:display}).select().single();if(ins.error)return toast(ins.error.message);p=ins.data;}profile=p;initializeTodayPeople();updateMealSavePermission();
@@ -33,7 +33,30 @@ async function joinCouple(){const code=val('inviteCode').toUpperCase();if(!code)
 async function refresh(){await Promise.all([loadFoods(),loadMeals(),loadBody(),loadGoal()]);renderToday();renderFoods();renderBody();renderPicker();$('coupleInfo').textContent=`${couple.name} · 초대코드 ${couple.invite_code}`;}
 async function loadFoods(){let r=await sb.from('foods').select('*').eq('couple_id',couple.id).order('updated_at',{ascending:false});if(r.error)toast(r.error.message);foods=r.data||[];}
 async function loadMeals(){let r=await sb.from('meals').select('*').eq('couple_id',couple.id).order('eaten_on',{ascending:false});if(r.error)toast(r.error.message);meals=r.data||[];}
-async function loadBody(){let r=await sb.from('body_records').select('*').eq('user_id',user.id).order('measured_on',{ascending:false});bodyRows=r.data||[];const members=await sb.from('couple_members').select('user_id').eq('couple_id',couple.id);if(members.error){sharedBodyRows=bodyRows;return;}const ids=[...new Set((members.data||[]).map(x=>x.user_id))];const shared=await sb.from('body_records').select('*').in('user_id',ids).order('measured_on',{ascending:false});sharedBodyRows=shared.data||[];const prof=await sb.from('profiles').select('id,display_name').in('id',ids);sharedBodyOwners={};(prof.data||[]).forEach(p=>sharedBodyOwners[p.display_name]=p.id);}
+let bodyLoadVersion=0,sharedBodyReadUnavailable=false,bodyReadUnavailable=false,bodyTabRefreshing=false;
+async function loadBody(){
+ const uid=user?.id,ownPerson=personKey(),version=++bodyLoadVersion;
+ if(!uid||!couple)return;
+ const [own,shared]=await Promise.all([
+  sb.from('body_records').select('*').eq('user_id',uid).order('measured_on',{ascending:false}).order('created_at',{ascending:false}),
+  sb.rpc('get_couple_body_trends')
+ ]);
+ if(version!==bodyLoadVersion||user?.id!==uid)return;
+ bodyReadUnavailable=Boolean(own.error);
+ bodyRows=own.data||[];
+ sharedBodyReadUnavailable=Boolean(shared.error);
+ sharedBodyRows=shared.data||[];
+ sharedBodyOwners={[names[ownPerson]]:uid};
+ const otherIds=[...new Set(sharedBodyRows.map(row=>row.user_id).filter(id=>id&&id!==uid))];
+ if(otherIds.length===1)sharedBodyOwners[names[ownPerson==='me'?'partner':'me']]=otherIds[0];
+}
+async function refreshBodyTab(){
+ if(!user||!couple||document.hidden||$('appView').classList.contains('hidden')||$('bodyPane').classList.contains('hidden')||bodyTabRefreshing)return;
+ bodyTabRefreshing=true;
+ try{await loadBody();renderBody();}
+ catch(error){console.warn('Body trend refresh failed',error);sharedBodyReadUnavailable=true;renderSharedBody();}
+ finally{bodyTabRefreshing=false;}
+}
 async function loadGoal(){const members=await sb.from('couple_members').select('user_id').eq('couple_id',couple.id);const ids=[...new Set([user.id,...(members.data||[]).map(x=>x.user_id)])];const r=await sb.from('goals').select('*').in('user_id',ids);if(r.error){toast('목표 조회 실패: '+r.error.message);return;}goalsByPerson={};(r.data||[]).forEach(g=>{const key=g.user_id===user.id?personKey():(personKey()==='me'?'partner':'me');goalsByPerson[key]=g;});goal=goalsByPerson[personKey()]||null;if(goal){$('goalPerson').value=personKey();$('goalSex').value=goal.sex||'other';$('goalAge').value=goal.age||'';$('goalHeight').value=goal.height_cm||'';$('goalWeight').value=goal.current_weight_kg||'';$('goalTarget').value=goal.target_weight_kg||'';$('goalC').value=goal.carbs_g||'';$('goalP').value=goal.protein_g||'';$('goalF').value=goal.fat_g||'';updateGoalKcal();}}
 const draftKey=()=>user?'duodiet_meal_draft_'+user.id:null;
 const activeTabKey=()=>user?'duodiet_active_tab_'+user.id:null;
@@ -45,7 +68,7 @@ function ownMealPerson(){const display=String(profile?.display_name||'').trim();
 function updateMealSavePermission(){const allowed=val('mealPerson')===ownMealPerson();['saveMeal','skipMeal'].forEach(id=>{const button=$(id);if(!button)return;button.disabled=!allowed;button.classList.toggle('disabled',!allowed);button.setAttribute('aria-disabled',String(!allowed));});}
 function handleMealPersonChange(){if(val('mealPerson')!==ownMealPerson())alert('기록할 사람을 확인해 주세요. 본인 이름으로만 식단을 기록할 수 있어요.');resetMealEntryFields();updateMealSavePermission();}
 function resetMealEntryFields(){selectedFoodBase=null;['foodPicker','foodName','kcal','carbs','protein','fat','memo'].forEach(id=>$(id).value='');$('portionAmount').value='1';$('portionUnit').value='회';saveMealDraft();toast('기록할 사람이 바뀌어 입력 내용을 초기화했어요.');}
-function tab(t){if(user){try{localStorage.setItem(activeTabKey(),t);}catch(e){}}if(t==='add'){applyDefaultMealType();saveMealDraft();}['today','add','foods','body','goals','calendar'].forEach(x=>{($(x+'Pane')).classList.toggle('hidden',x!==t);document.querySelector(`[data-tab="${x}"]`).classList.toggle('active',x===t)});if(t==='today')renderToday();if(t==='calendar')renderCalendar();if(t==='foods')renderFoods();if(t==='add')renderPicker();if(t==='body')renderBody();}
+function tab(t){if(user){try{localStorage.setItem(activeTabKey(),t);}catch(e){}}if(t==='add'){applyDefaultMealType();saveMealDraft();}['today','add','foods','body','goals','calendar'].forEach(x=>{($(x+'Pane')).classList.toggle('hidden',x!==t);document.querySelector(`[data-tab="${x}"]`).classList.toggle('active',x===t)});if(t==='today')renderToday();if(t==='calendar')renderCalendar();if(t==='foods')renderFoods();if(t==='add')renderPicker();if(t==='body'){renderBody();void refreshBodyTab();}}
 window.tab=tab;
 function personKey(){return profile?.display_name==='서현'?'partner':'me';}
 // Keep stored person keys unchanged; only the Today display order follows the signed-in profile.
@@ -91,7 +114,7 @@ function renderSharedBody(){
  const metric=$('bodyTrendMetric')?.value||'weight_kg',definition=bodyTrendMetrics[metric]||bodyTrendMetrics.weight_kg,key=bodyTrendMetrics[metric]?metric:'weight_kg';
  $('sharedBodyList').innerHTML=todayPeopleOrder().map(person=>{
   const points=bodyTrendRecords(person,key),latest=points.at(-1),color=person==='me'?'#b96589':'#438e83';
-  if(!latest)return '<section class="body-trend-person"><h4>'+names[person]+'</h4><div class="empty">아직 '+definition.label+' 기록이 없어요.</div></section>';
+  if(!latest){const unavailable=person===personKey()?bodyReadUnavailable:sharedBodyReadUnavailable;return '<section class="body-trend-person"><h4>'+names[person]+'</h4><div class="empty">'+(unavailable?'측정 기록을 불러오지 못했어요. 잠시 후 다시 확인해 주세요.':'아직 '+definition.label+' 기록이 없어요.')+'</div></section>';}
   const value=latest.value.toLocaleString('ko-KR',{maximumFractionDigits:2});
   return '<section class="body-trend-person"><div class="body-trend-header"><h4><i style="background:'+color+'"></i>'+names[person]+'</h4><div class="body-trend-latest"><b>'+value+' <small>'+definition.unit+'</small></b><span>'+esc(latest.date)+'</span></div></div>'+bodyTrendChart(points,key,person)+(points.length===1?'<p class="body-trend-note">측정값이 2개 이상이면 추세선이 표시돼요.</p>':'')+'</section>';
  }).join('');
